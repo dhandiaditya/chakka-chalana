@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chakka Chalana — 3D Village Tyre Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="stat-pill">
+          <span class="stat-label">DISTANCE</span>
+          <span id="hud-distance" class="stat-value">0 m</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div id="combo-badge" class="combo-badge hidden">x2 RHYTHM!</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="meter-box">
+          <div class="meter-header">
+            <span>TYRE SPIN &amp; BALANCE</span>
+            <span id="hud-speed">0 km/h</span>
+          </div>
+          <div class="meter-track">
+            <div id="balance-bar" class="meter-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stat-pill best-pill">
+          <span class="stat-label">BEST</span>
+          <span id="hud-best" class="stat-value">0 m</span>
+        </div>
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause" aria-label="Pause">⏸</button>
+      </div>
+    </div>
+
+    <!-- Contextual Hint Banner -->
+    <div id="hint-banner" class="hint-banner hidden"></div>
+
+    <!-- Mom's pop-up speech captions while chasing -->
+    <div id="mom-speech" class="mom-speech hidden">
+      <span id="mom-speech-name" class="mom-speech-name">Mummy 🩴</span>
+      <span id="mom-speech-text" class="mom-speech-text"></span>
+    </div>
+
+    <!-- Touch / On-screen Controls -->
+    <div id="touch-controls" class="hidden">
+      <div class="lane-pad">
+        <button id="btn-left" class="touch-btn mini-btn" aria-label="Move Left">
+          <span class="btn-icon">⬅️</span>
+          <span class="btn-title">LEFT</span>
+        </button>
+        <button id="btn-right" class="touch-btn mini-btn" aria-label="Move Right">
+          <span class="btn-icon">➡️</span>
+          <span class="btn-title">RIGHT</span>
+        </button>
+      </div>
+      <div class="action-pad">
+        <button id="btn-hit" class="touch-btn hit-btn">
+          <span class="btn-icon">🪵</span>
+          <span class="btn-title">HIT UP</span>
+          <span class="btn-sub">Space / Click</span>
+        </button>
+        <button id="btn-flick" class="touch-btn flick-btn">
+          <span class="btn-icon">⬆️</span>
+          <span class="btn-title">FLICK JUMP</span>
+          <span class="btn-sub">Up / W</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="card">
+        <div class="badge-tag">3D RURAL INDIA RUNNER</div>
+        <h1>Chakka Chalana</h1>
+        <p class="subtitle">
+          Dash down a winding, uneven Indian village lane from behind the runner!
+          Keep striking the bicycle tyre <strong>upward</strong> with your stick so it never loses spin and topples — and weave or leap past cows, dogs, bullock carts, and muddy potholes.
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <kbd>SPACE</kbd> / <kbd>Click</kbd>
+            <span><strong>Upward Stick Hit</strong> — Keeps the tyre rolling &amp; upright</span>
+          </div>
+          <div class="control-item">
+            <kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd>
+            <span><strong>Switch Lanes</strong> — Dodge village cows, carts &amp; dogs</span>
+          </div>
+          <div class="control-item">
+            <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Right-Click</kbd>
+            <span><strong>High Flick &amp; Jump</strong> — Pop the tyre over dogs, puddles &amp; bricks</span>
+          </div>
+        </div>
+
+        <button id="btn-start" class="primary-btn">Start Rolling</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="card compact">
+        <h2>Paused</h2>
+        <p class="subtitle">Take a breather under the banyan tree.</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn">Resume</button>
+          <button id="btn-restart-pause" class="secondary-btn">Restart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="card">
+        <div class="badge-tag warn" id="gameover-tag">TYRE TOPPLED</div>
+        <h2 id="gameover-title">Khel Khatam!</h2>
+        <p id="gameover-reason" class="subtitle">The tyre ran out of momentum and fell onto the dusty road.</p>
+
+        <div class="results-grid">
+          <div class="result-box">
+            <span class="result-label">Distance</span>
+            <span id="res-distance" class="result-num">0 m</span>
+          </div>
+          <div class="result-box">
+            <span class="result-label">Score</span>
+            <span id="res-score" class="result-num">0</span>
+          </div>
+          <div class="result-box">
+            <span class="result-label">Best</span>
+            <span id="res-best" class="result-num">0 m</span>
+          </div>
+        </div>
+
+        <!-- Book Promotion Card -->
+        <div class="book-promo">
+          <img src="book-cover.jpg" alt="CLICK, DONE: How Anyone Can Automate Their Work With AI in Minutes." class="book-cover-thumb" />
+          <div class="book-info">
+            <span class="book-kicker">BY ADITYA DHANDI • AI &amp; AUTOMATION</span>
+            <h3 class="book-title">CLICK, DONE: Automate Your Work With AI in Minutes</h3>
+            <p class="book-desc">Save hours every week with practical AI workflows anyone can set up fast.</p>
+            <div class="book-actions">
+              <a
+                id="btn-book-want"
+                class="book-btn-want"
+                href="https://topmate.io/aditya_dhandi/2466589?utm_source=public_profile&utm_campaign=aditya_dhandi"
+                target="_blank"
+                rel="noopener noreferrer"
+              >I want this!</a>
+              <button id="btn-book-later" class="book-btn-later" type="button">May be next time</button>
+            </div>
+          </div>
+        </div>
+
+        <p id="choice-note" class="choice-note">Choose one of the options above to play again</p>
+        <button id="btn-restart" class="primary-btn hidden">Roll Again (Space)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="audio.js"></script>
+  <script src="models3d.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
