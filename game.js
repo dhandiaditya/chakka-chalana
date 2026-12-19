@@ -8,6 +8,7 @@
   // UI elements
   const hudEl = document.getElementById("hud");
   const touchControlsEl = document.getElementById("touch-controls");
+  const introOverlay = document.getElementById("intro-overlay");
   const startOverlay = document.getElementById("start-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
@@ -27,6 +28,8 @@
   const resScore = document.getElementById("res-score");
   const resBest = document.getElementById("res-best");
 
+  const btnIntroPlay = document.getElementById("btn-intro-play");
+  const btnIntroControls = document.getElementById("btn-intro-controls");
   const btnStart = document.getElementById("btn-start");
   const btnRestart = document.getElementById("btn-restart");
   const btnBookWant = document.getElementById("btn-book-want");
@@ -1738,6 +1741,7 @@
     sound.playIntroRiser();
     resetGame();
     state = "intro"; // Play the lively intro animation before full control!
+    if (introOverlay) introOverlay.classList.add("hidden");
     startOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     gameoverOverlay.classList.add("hidden");
@@ -1766,8 +1770,17 @@
       sound.setMusicMode("menu");
     }
   }
+  if (introOverlay) introOverlay.addEventListener("pointerdown", unlockMenuMusic, { once: true });
   startOverlay.addEventListener("pointerdown", unlockMenuMusic, { once: true });
 
+  if (btnIntroPlay) btnIntroPlay.addEventListener("click", startGame);
+  if (btnIntroControls) {
+    btnIntroControls.addEventListener("click", () => {
+      sound.playUIClick();
+      introOverlay.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+    });
+  }
   btnStart.addEventListener("click", startGame);
   btnRestart.addEventListener("click", startGame);
   btnBookWant.addEventListener("click", () => {
