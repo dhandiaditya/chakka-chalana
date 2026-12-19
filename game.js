@@ -303,25 +303,26 @@
   const _dir = new THREE.Vector3();
   const _yUp = new THREE.Vector3(0, 1, 0);
 
-  // Stick runs from the kid's hand to a point ON the outer surface of the tyre's UPPER-back rim.
-  // Kept very short (less than half the original length); on a hit it touches and sweeps UPWARD along the upper rim.
+  // Stick held in an overhand grip angled ~45° diagonally forward toward the upper half of the tyre rim,
+  // slightly above the hand plane so it matches the natural reference grip without piercing the tyre.
   function placeStick(stickMesh, boy, tyre, swing, power) {
     boy.updateMatrixWorld(true);
     tyre.updateMatrixWorld(true);
     boy.userData.stickPivot.getWorldPosition(_hand);
 
     const strike = swing > 0 ? Math.sin((1 - swing) * Math.PI) : 0;
-    const alpha = 0.28 + strike * 0.46 * power; // angle ABOVE horizontal on the back of the upper half
-    const gap = swing > 0.08 ? 0.0 : 0.03;
-    const r = TYRE_OUTER_R + gap;
-    // Tyre local +Z is the back of the tyre (towards the kid). Offset x slightly to the kid's side.
-    _tip.set(-0.03, TYRE_CENTER_Y + Math.sin(alpha) * r, Math.cos(alpha) * r);
+    const gap = swing > 0.08 ? 0.0 : 0.015;
+    _tip.set(-0.036 - gap, TYRE_CENTER_Y + 0.28, 0);
     tyre.localToWorld(_tip);
+    // Keep contact on the upper half of the tyre with a subtle upward flick during a hit
+    const minUpperY = tyre.position.y + TYRE_CENTER_Y + 0.14;
+    const maxUpperY = tyre.position.y + TYRE_CENTER_Y + 0.44;
+    _tip.y = Math.max(minUpperY, Math.min(maxUpperY, _hand.y + 0.02 + strike * 0.08 * power));
 
     _dir.subVectors(_tip, _hand);
     const dist = _dir.length();
     _dir.normalize();
-    const butt = 0.03; // tiny grip past the fist
+    const butt = 0.04; // grip tail extending slightly behind the fist
     const maxLen = 0.22; // strictly less than half the original stick length
     const drawnLen = Math.min(maxLen, dist + butt);
     stickMesh.scale.set(1, drawnLen, 1);
@@ -694,21 +695,25 @@
           mesh = Models.createCowMesh();
           hitHeight = 1.35;
           hitHalfW = 0.85;
+          walkSpeed = Math.random() < 0.55 ? -1.4 : 1.1; // Strolling along the village lane
         } else if (type === "villager") {
           const isWoman = Math.random() < 0.5;
           mesh = Models.createVillagerMesh(isWoman);
           hitHeight = 1.68;
           hitHalfW = 0.68;
-          walkSpeed = Math.random() < 0.5 ? 1.4 : -1.2; // Slowly walking along the village lane!
+          walkSpeed = Math.random() < 0.5 ? 2.1 : -2.2; // Actively walking along the village lane!
           if (walkSpeed > 0) mesh.rotation.y = Math.PI; // Walking away
         } else if (type === "cart") {
           mesh = Models.createCartMesh();
           hitHeight = 1.65;
           hitHalfW = 0.92;
+          walkSpeed = Math.random() < 0.6 ? -2.8 : 2.4; // Moving ox-pulled baggi with human driver!
         } else if (type === "dog") {
-          mesh = Models.createDogMesh(Math.random() < 0.5);
+          const sleeping = Math.random() < 0.35;
+          mesh = Models.createDogMesh(sleeping);
           hitHeight = 0.68;
           hitHalfW = 0.68;
+          walkSpeed = sleeping ? 0 : (Math.random() < 0.6 ? -3.0 : 2.2); // Awake dogs trot down the lane!
         } else if (type === "puddle") {
           mesh = Models.createPuddleMesh();
           hitHeight = 0.22;
@@ -851,8 +856,8 @@
       rv.tyre.userData.spinGroup.rotation.x = -rv.tyreAngle;
 
       const bob = Math.abs(Math.cos(rv.runPhase)) * 0.06;
-      rv.boy.position.set(rv.x - 0.34 + curveB, getTerrainHeight(rv.dist + 0.32) + bob, -dzTyre + 0.78);
-      rv.boy.rotation.y = yaw - 0.10;
+      rv.boy.position.set(rv.x - 0.44 + curveB, getTerrainHeight(rv.dist + 0.80) + bob, -dzTyre + 0.33);
+      rv.boy.rotation.y = yaw - 0.04;
 
       const u = rv.boy.userData;
       const st = Math.sin(rv.runPhase);
@@ -1067,6 +1072,24 @@
       if (p.mesh.userData.swayGroup) {
         p.mesh.userData.swayGroup.rotation.z = Math.sin(time * 1.8 + p.dist) * 0.04;
       }
+      if (p.mesh.userData.bystander) {
+        const b = p.mesh.userData.bystander;
+        const bu = b.userData;
+        const phase = time * 4.2 + p.dist;
+        // Friendly porch movement: gentle pacing + bob + waving arm!
+        b.position.z = 0.8 + Math.sin(time * 1.4 + p.dist) * 0.35;
+        b.position.y = 0.28 + Math.abs(Math.cos(phase)) * 0.03;
+        if (bu.armL) {
+          bu.armL.rotation.z = -2.35 + Math.sin(time * 6.5 + p.dist) * 0.32;
+        }
+        if (bu.skirt) {
+          bu.skirt.rotation.z = Math.sin(phase) * 0.05;
+        } else if (bu.legL) {
+          const st = Math.sin(phase) * 0.22;
+          bu.legL.rotation.x = st;
+          bu.legR.rotation.x = -st;
+        }
+      }
     }
 
     for (const o of obstacles) {
@@ -1074,20 +1097,65 @@
       const curveX = getCurveOffsetAt(o.dist, refDist);
       const yaw = getCurveYawAt(o.dist, refDist);
       o.mesh.position.set(o.x * Math.cos(yaw) + curveX, getTerrainHeight(o.dist) + o.jumpY, -dz);
+      const u = o.mesh.userData;
       if (o.type === "cart") {
-        o.mesh.rotation.y = yaw;
+        // Baggi pulled by ox: face direction of travel, spin wheels, walk ox legs, bob driver!
+        o.mesh.rotation.y = yaw + (o.walkSpeed > 0 ? Math.PI : 0);
+        if (u.wheels) {
+          const wheelRot = o.animPhase * 0.72;
+          u.wheels.forEach((wg) => { wg.rotation.x = wheelRot; });
+        }
+        if (u.oxLegs) {
+          const g = Math.sin(o.animPhase * 1.3) * 0.42;
+          u.oxLegs[0].rotation.x = g;
+          u.oxLegs[1].rotation.x = -g;
+          u.oxLegs[2].rotation.x = -g;
+          u.oxLegs[3].rotation.x = g;
+        }
+        if (u.driver) {
+          u.driver.position.y = 1.0 + Math.abs(Math.sin(o.animPhase * 1.3)) * 0.04;
+        }
+      } else if (o.type === "cow") {
+        o.mesh.rotation.y = yaw + (o.walkSpeed > 0 ? Math.PI : 0);
+        if (u.legs) {
+          const g = Math.sin(o.animPhase * 1.2) * 0.34;
+          u.legs[0].rotation.x = g;
+          u.legs[1].rotation.x = -g;
+          u.legs[2].rotation.x = -g;
+          u.legs[3].rotation.x = g;
+        }
+      } else if (o.type === "dog") {
+        if (!u.sleeping) {
+          o.mesh.rotation.y = yaw + (o.walkSpeed > 0 ? Math.PI : 0);
+          if (u.legs) {
+            const g = Math.sin(o.animPhase * 2.4) * 0.52;
+            u.legs[0].rotation.x = g;
+            u.legs[1].rotation.x = -g;
+            u.legs[2].rotation.x = -g;
+            u.legs[3].rotation.x = g;
+          }
+        } else {
+          o.mesh.rotation.y = yaw;
+        }
       } else if (o.type === "villager") {
         o.mesh.rotation.y = yaw + (o.walkSpeed > 0 ? Math.PI : 0);
-        const u = o.mesh.userData;
-        const w = Math.sin(o.animPhase * 1.4) * 0.25;
-        if (u.legL && !u.isWoman) {
-          u.legL.rotation.x = w;
-          u.legR.rotation.x = -w;
+        const w = Math.sin(o.animPhase * 1.6);
+        const bob = Math.abs(Math.cos(o.animPhase * 1.6)) * 0.06;
+        o.mesh.position.y += bob;
+        if (u.isWoman) {
+          if (u.skirt) u.skirt.rotation.z = w * 0.08;
+          if (u.armL) u.armL.rotation.x = -w * 0.45;
+        } else {
+          if (u.legL) {
+            u.legL.rotation.x = w * 0.48;
+            u.legR.rotation.x = -w * 0.48;
+          }
+          if (u.armL) u.armL.rotation.x = -w * 0.42;
+          if (u.armR) u.armR.rotation.x = w * 0.32;
         }
-        if (u.armL) u.armL.rotation.x = -w * 0.8;
       }
-      if (o.mesh.userData.tail) {
-        o.mesh.userData.tail.rotation.z = Math.sin(o.animPhase * 2) * 0.35;
+      if (u.tail) {
+        u.tail.rotation.z = Math.sin(o.animPhase * 2) * 0.35;
       }
     }
 
@@ -1137,10 +1205,10 @@
 
     const isMoving = runner.speed > 0.6;
     const bob = runner.grounded && isMoving ? Math.abs(Math.cos(runner.runPhase)) * 0.06 : 0;
-    // Kid runs upright right beside the upper-back-left of the tyre so the very short stick hits the upper half cleanly
-    childMesh.position.set(runner.x - 0.34, getTerrainHeight(runner.dist + 0.32) + runner.y + bob, -0.37);
+    // Kid runs upright just behind-left of the tyre center so his overhand stick angles ~45° onto the upper half
+    childMesh.position.set(runner.x - 0.44, getTerrainHeight(runner.dist + 0.80) + runner.y + bob, -0.82);
     childMesh.rotation.z = -runner.laneLean * 0.12;
-    childMesh.rotation.y = -0.10;
+    childMesh.rotation.y = -0.04;
 
     const strideOpp = Math.sin(runner.runPhase + Math.PI);
     if (runner.grounded && isMoving) {
@@ -1442,8 +1510,13 @@
     const tyreDist = runner.dist + 1.15;
     for (const obs of obstacles) {
       obs.animPhase += dt * 4.5;
-      if (obs.type === "villager") {
+      if (obs.type === "villager" || obs.type === "cow" || obs.type === "dog" || obs.type === "cart") {
         obs.dist += obs.walkSpeed * dt;
+        // Subtle trail dust behind moving baggis and trotting dogs near the runner
+        if ((obs.type === "cart" || (obs.type === "dog" && obs.walkSpeed !== 0)) && obs.dist > runner.dist - 2 && obs.dist < runner.dist + 26 && Math.random() < dt * (obs.type === "cart" ? 5 : 3)) {
+          const dzObs = obs.dist - runner.dist;
+          spawnDustPuff(obs.x + getCurveOffsetAt(obs.dist, runner.dist), getTerrainHeight(obs.dist), -dzObs, 1, obs.type === "cart" ? 0.62 : 0.35, 0.35);
+        }
       }
 
       if (obs.type === "chicken" && !obs.scared && obs.dist - tyreDist < 12 && obs.dist > tyreDist - 1) {
@@ -1476,7 +1549,8 @@
       if (!obs.triggered && obs.type !== "chicken") {
         const dz = Math.abs(tyreDist - obs.dist);
         const dx = Math.abs(runner.x - obs.x);
-        if (dz < 1.15 && dx < obs.hitHalfW) {
+        const hitLen = obs.type === "cart" ? 2.1 : 1.15;
+        if (dz < hitLen && dx < obs.hitHalfW) {
           if (obs.type === "puddle") {
             if (runner.tyreY < 0.25) {
               obs.triggered = true;
@@ -1649,11 +1723,13 @@
 
   // ==================== INPUT & UI EVENTS ====================
 
-  window.addEventListener("resize", () => {
+  function handleResize() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  }
+  window.addEventListener("resize", handleResize);
+  window.addEventListener("orientationchange", () => setTimeout(handleResize, 120));
 
   function startGame() {
     sound.ensureContext();
@@ -1735,7 +1811,19 @@
     performStickHit(true);
   });
 
-  let pointerStart = null;
+  function fastDrop() {
+    if (state !== "playing" || runner.toppled) return;
+    if (!runner.grounded || runner.y > 0.08 || runner.tyreY > 0.08) {
+      runner.vy = Math.min(runner.vy, -18);
+      runner.tyreVy = Math.min(runner.tyreVy, -19);
+      sound.playWhoosh(0.75);
+    }
+  }
+
+  // Mobile-friendly Tap + Instant Swipe Gestures (Left / Right / Up / Down)
+  const SWIPE_THRESHOLD = 26;
+  let activePointer = null;
+
   canvas.addEventListener("pointerdown", (e) => {
     if (state !== "playing") return;
     e.preventDefault();
@@ -1743,24 +1831,45 @@
       performStickHit(true);
       return;
     }
-    pointerStart = { x: e.clientX, y: e.clientY };
+    if (activePointer !== null) return;
+    activePointer = { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false };
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
 
-  canvas.addEventListener("pointerup", (e) => {
-    if (state !== "playing" || !pointerStart) return;
-    const dx = e.clientX - pointerStart.x;
-    const dy = e.clientY - pointerStart.y;
-    pointerStart = null;
+  canvas.addEventListener("pointermove", (e) => {
+    if (state !== "playing" || !activePointer || e.pointerId !== activePointer.id) return;
+    if (activePointer.swiped) return;
+    const dx = e.clientX - activePointer.x;
+    const dy = e.clientY - activePointer.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
 
-    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
-      switchLane(dx > 0 ? 1 : -1);
-    } else if (dy < -36 && Math.abs(dy) > Math.abs(dx)) {
-      performStickHit(true);
-    } else {
-      performStickHit(false);
+    if (Math.max(absX, absY) >= SWIPE_THRESHOLD) {
+      activePointer.swiped = true;
+      if (absX > absY) {
+        switchLane(dx > 0 ? 1 : -1);
+      } else if (dy < 0) {
+        performStickHit(true);
+      } else {
+        fastDrop();
+      }
     }
   });
 
+  function endPointerGesture(e) {
+    if (!activePointer || e.pointerId !== activePointer.id) return;
+    const wasTap = !activePointer.swiped;
+    activePointer = null;
+    if (state === "playing" && wasTap) {
+      performStickHit(false);
+    }
+  }
+
+  canvas.addEventListener("pointerup", endPointerGesture);
+  canvas.addEventListener("pointercancel", () => { activePointer = null; });
+
+  // Prevent browser pull-to-refresh / scroll / pinch-zoom during play
+  canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   window.addEventListener("keydown", (e) => {
@@ -1776,6 +1885,9 @@
     } else if (e.code === "ArrowUp" || e.code === "KeyW") {
       e.preventDefault();
       if (state === "playing") performStickHit(true);
+    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+      e.preventDefault();
+      if (state === "playing") fastDrop();
     } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
       e.preventDefault();
       if (state === "playing") switchLane(-1);

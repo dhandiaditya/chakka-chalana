@@ -459,11 +459,10 @@
 
     stickPivot.add(new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), mats.skin));
 
-    // Very short wooden/bamboo stick (~0.22m, less than half previous length) aimed at the upper-back rim!
+    // Short bamboo stick (~0.22m), overhand grip angled diagonally forward-and-left (~45°) like the reference pose
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.22, 8), mats.bamboo);
-    stick.position.set(0.03, -0.02, -0.09);
-    stick.rotation.x = Math.PI * 0.42;
-    stick.rotation.z = 0.30;
+    stick.position.set(-0.06, 0.01, -0.065);
+    stick.rotation.set(Math.PI * 0.46, 0, Math.PI * 0.24);
     stickPivot.add(stick);
 
     const nodeGeo = new THREE.TorusGeometry(0.014, 0.003, 6, 10);
@@ -583,21 +582,24 @@
     initMaterials();
     const g = new THREE.Group();
 
-    const legL = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.055, 0.72, 8),
-      isWoman ? mats.sareeTeal : mats.kurtaWhite
-    );
-    legL.position.set(-0.11, 0.36, 0);
-    const legR = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.055, 0.72, 8),
-      isWoman ? mats.sareeTeal : mats.kurtaWhite
-    );
-    legR.position.set(0.11, 0.36, 0);
+    const legGeo = new THREE.CylinderGeometry(0.065, 0.055, 0.72, 8);
+    const legL = new THREE.Group();
+    legL.position.set(-0.11, 0.72, 0);
+    const legLMesh = new THREE.Mesh(legGeo, isWoman ? mats.sareeTeal : mats.kurtaWhite);
+    legLMesh.position.y = -0.36;
+    legL.add(legLMesh);
 
+    const legR = new THREE.Group();
+    legR.position.set(0.11, 0.72, 0);
+    const legRMesh = new THREE.Mesh(legGeo, isWoman ? mats.sareeTeal : mats.kurtaWhite);
+    legRMesh.position.y = -0.36;
+    legR.add(legRMesh);
+
+    let skirt = null;
     if (isWoman) {
-      const sareeSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.80, 12), mats.sareeTeal);
-      sareeSkirt.position.y = 0.40;
-      g.add(sareeSkirt);
+      skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.80, 12), mats.sareeTeal);
+      skirt.position.y = 0.40;
+      g.add(skirt);
     } else {
       g.add(legL, legR);
     }
@@ -617,12 +619,19 @@
     hair.position.y = 1.52;
     g.add(hair);
 
-    // Arms
+    // Shoulder-pivoted arms so they swing naturally
     const armGeo = new THREE.CylinderGeometry(0.05, 0.044, 0.46, 8);
-    const armL = new THREE.Mesh(armGeo, mats.skinWarm);
-    armL.position.set(-0.25, 1.08, 0);
-    const armR = new THREE.Mesh(armGeo, mats.skinWarm);
-    armR.position.set(0.25, 1.08, 0);
+    const armL = new THREE.Group();
+    armL.position.set(-0.25, 1.30, 0);
+    const armLMesh = new THREE.Mesh(armGeo, mats.skinWarm);
+    armLMesh.position.y = -0.22;
+    armL.add(armLMesh);
+
+    const armR = new THREE.Group();
+    armR.position.set(0.25, 1.30, 0);
+    const armRMesh = new THREE.Mesh(armGeo, mats.skinWarm);
+    armRMesh.position.y = -0.22;
+    armR.add(armRMesh);
     g.add(armL, armR);
 
     if (isWoman) {
@@ -633,19 +642,19 @@
       rim.rotation.x = Math.PI / 2;
       rim.position.set(0, 1.99, 0);
       g.add(matka, rim);
-      armR.position.set(0.22, 1.52, 0);
-      armR.rotation.z = 0.65;
+      // Right arm raised gracefully to steady the matka
+      armR.rotation.z = 2.45;
     } else {
-      // Village uncle wearing a festive saffron/white gamcha + wooden walking stick
+      // Village uncle wearing a festive saffron/white gamcha + wooden walking stick attached to right arm
       const gamcha = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 0.42), mats.kurtaOrange);
       gamcha.position.set(-0.15, 1.12, 0);
       g.add(gamcha);
       const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.05, 6), mats.woodDark);
-      cane.position.set(0.32, 0.52, 0.10);
-      g.add(cane);
+      cane.position.set(0.07, -0.78, 0.12);
+      armR.add(cane);
     }
 
-    g.userData = { legL, legR, armL, armR, isWoman };
+    g.userData = { legL, legR, armL, armR, skirt, isWoman };
     return enableShadows(g);
   }
 
@@ -657,11 +666,17 @@
     const coat = Math.random() < 0.6 ? mats.cowWhite : mats.cowBrown;
 
     const legGeo = new THREE.CylinderGeometry(0.085, 0.068, 0.74, 10);
-    [[-0.28, -0.45], [0.28, -0.45], [-0.28, 0.45], [0.28, 0.45]].forEach(([lx, lz]) => {
+    const legs = [];
+    [[-0.28, 0.45], [0.28, 0.45], [-0.28, -0.45], [0.28, -0.45]].forEach(([lx, lz]) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(lx, 0.74, lz);
       const leg = new THREE.Mesh(legGeo, coat);
-      leg.position.set(lx, 0.37, lz);
-      g.add(leg);
+      leg.position.y = -0.37;
+      pivot.add(leg);
+      g.add(pivot);
+      legs.push(pivot);
     });
+    g.userData.legs = legs;
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.64, 1.38), coat);
     body.position.set(0, 0.92, 0);
@@ -702,7 +717,6 @@
     g.add(tail);
     g.userData.tail = tail;
 
-    g.rotation.y = (Math.random() - 0.5) * 0.5;
     return enableShadows(g);
   }
 
@@ -719,13 +733,20 @@
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), coat);
       head.position.set(-0.24, 0.22, 0.22);
       g.add(head);
+      g.userData.sleeping = true;
     } else {
       const legGeo = new THREE.CylinderGeometry(0.05, 0.042, 0.36, 8);
-      [[-0.14, -0.22], [0.14, -0.22], [-0.14, 0.22], [0.14, 0.22]].forEach(([lx, lz]) => {
+      const legs = [];
+      [[-0.14, 0.22], [0.14, 0.22], [-0.14, -0.22], [0.14, -0.22]].forEach(([lx, lz]) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(lx, 0.36, lz);
         const leg = new THREE.Mesh(legGeo, coat);
-        leg.position.set(lx, 0.18, lz);
-        g.add(leg);
+        leg.position.y = -0.18;
+        pivot.add(leg);
+        g.add(pivot);
+        legs.push(pivot);
       });
+      g.userData.legs = legs;
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.64), coat);
       body.position.set(0, 0.46, 0);
       g.add(body);
@@ -747,25 +768,136 @@
   function createCartMesh() {
     initMaterials();
     const g = new THREE.Group();
-    [-0.74, 0.74].forEach((wx) => {
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.055, 8, 18), mats.woodDark);
+
+    // Two rotating wooden spoked wheels
+    const wheels = [];
+    [-0.76, 0.76].forEach((wx) => {
+      const wheelGroup = new THREE.Group();
+      wheelGroup.position.set(wx, 0.56, -0.2);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 8, 18), mats.woodDark);
       wheel.rotation.y = Math.PI / 2;
-      wheel.position.set(wx, 0.56, 0);
-      g.add(wheel);
+      wheelGroup.add(wheel);
       for (let i = 0; i < 4; i++) {
-        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.08, 6), mats.woodMid);
-        spoke.position.set(wx, 0.56, 0);
+        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.04, 6), mats.woodMid);
         spoke.rotation.x = (i / 4) * Math.PI;
-        g.add(spoke);
+        wheelGroup.add(spoke);
       }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 8), mats.woodDark);
+      hub.rotation.z = Math.PI / 2;
+      wheelGroup.add(hub);
+      g.add(wheelGroup);
+      wheels.push(wheelGroup);
     });
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.42, 1.95), mats.woodMid);
-    bed.position.set(0, 0.85, 0);
+    g.userData.wheels = wheels;
+
+    // Wooden baggi bed & side rails
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.38, 1.95), mats.woodMid);
+    bed.position.set(0, 0.80, -0.2);
     g.add(bed);
-    const hay = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), mats.hay);
-    hay.scale.set(0.92, 0.72, 1.25);
-    hay.position.set(0, 1.36, 0);
+    [-0.63, 0.63].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 1.95), mats.woodDark);
+      rail.position.set(rx, 1.12, -0.2);
+      g.add(rail);
+    });
+
+    // Hay load piled at the back of the baggi
+    const hay = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), mats.hay);
+    hay.scale.set(0.90, 0.66, 1.02);
+    hay.position.set(0, 1.32, -0.58);
     g.add(hay);
+
+    // Human driver seated at the front of the baggi holding the reins!
+    const driver = new THREE.Group();
+    driver.position.set(0, 1.0, 0.42);
+    const dLegs = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.42), mats.shortsBrown);
+    dLegs.position.set(0, 0.11, 0.14);
+    const dTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.52, 10), mats.kurtaWhite);
+    dTorso.position.set(0, 0.44, 0);
+    const dGamcha = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.46, 0.36), mats.kurtaOrange);
+    dGamcha.position.set(-0.14, 0.46, 0);
+    const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), mats.skinWarm);
+    dHead.position.set(0, 0.84, 0.02);
+    const pagdi = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.06, 8, 14), mats.kurtaOrange);
+    pagdi.rotation.x = Math.PI / 2;
+    pagdi.position.set(0, 0.92, 0.02);
+    const pagdiTop = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mats.kurtaOrange);
+    pagdiTop.scale.set(1, 0.55, 1);
+    pagdiTop.position.set(0, 0.95, 0.02);
+    const dArmGeo = new THREE.CylinderGeometry(0.044, 0.038, 0.42, 8);
+    const dArmL = new THREE.Mesh(dArmGeo, mats.skinWarm);
+    dArmL.position.set(-0.22, 0.48, 0.18);
+    dArmL.rotation.x = Math.PI * 0.36;
+    const dArmR = new THREE.Mesh(dArmGeo, mats.skinWarm);
+    dArmR.position.set(0.22, 0.48, 0.18);
+    dArmR.rotation.x = Math.PI * 0.36;
+    driver.add(dLegs, dTorso, dGamcha, dHead, pagdi, pagdiTop, dArmL, dArmR);
+    g.add(driver);
+    g.userData.driver = driver;
+
+    // Wooden yoke shafts extending forward to the ox
+    [-0.44, 0.44].forEach((sx) => {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 1.95, 6), mats.woodDark);
+      shaft.rotation.x = Math.PI / 2;
+      shaft.position.set(sx, 0.86, 1.48);
+      g.add(shaft);
+    });
+    const yoke = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 0.10), mats.woodDark);
+    yoke.position.set(0, 1.08, 2.38);
+    g.add(yoke);
+
+    // Reins from driver's hands to ox collar
+    [-0.18, 0.18].forEach((rx) => {
+      const rein = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.65, 5), mats.horn);
+      rein.rotation.x = Math.PI * 0.45;
+      rein.position.set(rx, 1.24, 1.48);
+      g.add(rein);
+    });
+
+    // Ox (Bull) harnessed in front pulling the baggi!
+    const oxCoat = Math.random() < 0.5 ? mats.cowWhite : mats.cowBrown;
+    const ox = new THREE.Group();
+    ox.position.set(0, 0, 2.15);
+
+    const oxLegGeo = new THREE.CylinderGeometry(0.075, 0.06, 0.72, 8);
+    const oxLegs = [];
+    [[-0.25, 0.40], [0.25, 0.40], [-0.25, -0.40], [0.25, -0.40]].forEach(([lx, lz]) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(lx, 0.72, lz);
+      const leg = new THREE.Mesh(oxLegGeo, oxCoat);
+      leg.position.y = -0.36;
+      pivot.add(leg);
+      ox.add(pivot);
+      oxLegs.push(pivot);
+    });
+    g.userData.oxLegs = oxLegs;
+
+    const oxBody = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.60, 1.28), oxCoat);
+    oxBody.position.set(0, 0.90, 0);
+    const oxHump = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), oxCoat);
+    oxHump.position.set(0, 1.24, 0.25);
+    const oxHead = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.42), oxCoat);
+    oxHead.position.set(0, 1.06, 0.78);
+    oxHead.rotation.x = 0.2;
+    const oxMuzzle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.18), mats.muzzle);
+    oxMuzzle.position.set(0, 0.94, 0.98);
+    const hGeo = new THREE.ConeGeometry(0.048, 0.32, 8);
+    const hL = new THREE.Mesh(hGeo, mats.horn);
+    hL.position.set(-0.20, 1.32, 0.76);
+    hL.rotation.z = 0.5;
+    const hR = new THREE.Mesh(hGeo, mats.horn);
+    hR.position.set(0.20, 1.32, 0.76);
+    hR.rotation.z = -0.5;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.035, 8, 14), mats.redAccent);
+    collar.position.set(0, 0.96, 0.58);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), mats.gold);
+    bell.position.set(0, 0.73, 0.65);
+    const oxTail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.56, 6), mats.horn);
+    oxTail.position.set(0, 0.80, -0.68);
+    oxTail.rotation.x = -0.25;
+    ox.add(oxBody, oxHump, oxHead, oxMuzzle, hL, hR, collar, bell, oxTail);
+    g.userData.tail = oxTail;
+
+    g.add(ox);
     return enableShadows(g);
   }
 
@@ -878,12 +1010,13 @@
     pot.position.set(-side * (w / 2 + 0.55), 0.46, -1.2);
     g.add(pot);
 
-    // Optional villager standing on veranda watching!
+    // Optional villager on the veranda — paces & waves as you roll past!
     if (Math.random() < 0.35) {
       const bystander = createVillagerMesh(Math.random() < 0.5);
       bystander.position.set(-side * (w / 2 + 0.55), 0.28, 0.8);
       bystander.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
       g.add(bystander);
+      g.userData.bystander = bystander;
     }
 
     return enableShadows(g);
