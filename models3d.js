@@ -459,15 +459,15 @@
 
     stickPivot.add(new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), mats.skin));
 
-    // Short, authentic wooden/bamboo stick (~0.48m) whose tip meets the lower-back rim of the tyre!
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.48, 8), mats.bamboo);
-    stick.position.set(0.07, -0.04, -0.18);
+    // Very short wooden/bamboo stick (~0.22m, less than half previous length) aimed at the upper-back rim!
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.22, 8), mats.bamboo);
+    stick.position.set(0.03, -0.02, -0.09);
     stick.rotation.x = Math.PI * 0.42;
     stick.rotation.z = 0.30;
     stickPivot.add(stick);
 
-    const nodeGeo = new THREE.TorusGeometry(0.016, 0.0035, 6, 10);
-    [-0.12, 0.04, 0.16].forEach((off) => {
+    const nodeGeo = new THREE.TorusGeometry(0.014, 0.003, 6, 10);
+    [-0.06, 0.01, 0.07].forEach((off) => {
       const node = new THREE.Mesh(nodeGeo, mats.woodDark);
       node.position.y = off;
       node.rotation.x = Math.PI / 2;

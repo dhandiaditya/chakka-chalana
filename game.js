@@ -303,27 +303,29 @@
   const _dir = new THREE.Vector3();
   const _yUp = new THREE.Vector3(0, 1, 0);
 
-  // Stick runs from the kid's hand to a point ON the outer surface of the tyre's back rim.
-  // At rest it hovers just behind the rim; on a hit it touches and sweeps UPWARD along the rim.
+  // Stick runs from the kid's hand to a point ON the outer surface of the tyre's UPPER-back rim.
+  // Kept very short (less than half the original length); on a hit it touches and sweeps UPWARD along the upper rim.
   function placeStick(stickMesh, boy, tyre, swing, power) {
     boy.updateMatrixWorld(true);
     tyre.updateMatrixWorld(true);
     boy.userData.stickPivot.getWorldPosition(_hand);
 
     const strike = swing > 0 ? Math.sin((1 - swing) * Math.PI) : 0;
-    const alpha = 0.5 - strike * 0.42 * power; // angle below horizontal on the back of the rim
-    const gap = swing > 0.08 ? 0.0 : 0.045;
+    const alpha = 0.28 + strike * 0.46 * power; // angle ABOVE horizontal on the back of the upper half
+    const gap = swing > 0.08 ? 0.0 : 0.03;
     const r = TYRE_OUTER_R + gap;
     // Tyre local +Z is the back of the tyre (towards the kid). Offset x slightly to the kid's side.
-    _tip.set(-0.035, TYRE_CENTER_Y - Math.sin(alpha) * r, Math.cos(alpha) * r);
+    _tip.set(-0.03, TYRE_CENTER_Y + Math.sin(alpha) * r, Math.cos(alpha) * r);
     tyre.localToWorld(_tip);
 
     _dir.subVectors(_tip, _hand);
-    const len = _dir.length();
+    const dist = _dir.length();
     _dir.normalize();
-    const butt = 0.07; // stick extends a little past the fist
-    stickMesh.scale.set(1, len + butt, 1);
-    stickMesh.position.copy(_hand).addScaledVector(_dir, (len - butt) * 0.5);
+    const butt = 0.03; // tiny grip past the fist
+    const maxLen = 0.22; // strictly less than half the original stick length
+    const drawnLen = Math.min(maxLen, dist + butt);
+    stickMesh.scale.set(1, drawnLen, 1);
+    stickMesh.position.copy(_hand).addScaledVector(_dir, drawnLen * 0.5 - butt);
     stickMesh.quaternion.setFromUnitVectors(_yUp, _dir);
     return _tip;
   }
@@ -849,7 +851,7 @@
       rv.tyre.userData.spinGroup.rotation.x = -rv.tyreAngle;
 
       const bob = Math.abs(Math.cos(rv.runPhase)) * 0.06;
-      rv.boy.position.set(rv.x - 0.42 + curveB, getTerrainHeight(rv.dist) + bob, -dzTyre + 1.1);
+      rv.boy.position.set(rv.x - 0.34 + curveB, getTerrainHeight(rv.dist + 0.32) + bob, -dzTyre + 0.78);
       rv.boy.rotation.y = yaw - 0.10;
 
       const u = rv.boy.userData;
@@ -1135,8 +1137,8 @@
 
     const isMoving = runner.speed > 0.6;
     const bob = runner.grounded && isMoving ? Math.abs(Math.cos(runner.runPhase)) * 0.06 : 0;
-    // Kid runs upright just behind & to the LEFT of the tyre, so tyre + stick are on his right side
-    childMesh.position.set(runner.x - 0.42, getTerrainHeight(runner.dist) + runner.y + bob, -0.05);
+    // Kid runs upright right beside the upper-back-left of the tyre so the very short stick hits the upper half cleanly
+    childMesh.position.set(runner.x - 0.34, getTerrainHeight(runner.dist + 0.32) + runner.y + bob, -0.37);
     childMesh.rotation.z = -runner.laneLean * 0.12;
     childMesh.rotation.y = -0.10;
 
